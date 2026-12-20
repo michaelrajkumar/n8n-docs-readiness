@@ -1,0 +1,4 @@
+.DS_Store
+*.swp
+.env
+n8n-output/

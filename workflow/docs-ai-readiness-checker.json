@@ -1,0 +1,927 @@
+{
+  "name": "Docs AI-readiness checker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Triggers and settings\nRun the check by hand, or let the weekly schedule run it every Monday at 06:00 (UTC).\n\nEdit **Settings** to change the target site, the thresholds, the output folder and the optional LLM review.",
+        "height": 760,
+        "width": 480,
+        "color": 7
+      },
+      "id": "9ecfd3ab-ba34-4efc-8448-b956ee49f478",
+      "name": "Note: Triggers and settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "042f6f63-33aa-4de1-8318-471db12ad16a",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "8008f4d5-ddce-43b0-8370-ba2f423a7cca",
+      "name": "Run weekly (Monday 06:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c9e95d00-37ef-4df2-9a8b-d1c3b6f2ee6c",
+              "name": "siteUrl",
+              "value": "https://docs.dnsmaster.lol",
+              "type": "string"
+            },
+            {
+              "id": "e62213c2-97f5-4c1f-9f91-0f8b0f0b48ab",
+              "name": "maxPages",
+              "value": 200,
+              "type": "number"
+            },
+            {
+              "id": "5bb3f766-fd60-416d-bb17-6add6d422997",
+              "name": "excludePathPrefixes",
+              "value": "/tags/",
+              "type": "string"
+            },
+            {
+              "id": "7d20c132-ae6e-4b25-888f-fe888c1512c9",
+              "name": "titleMinChars",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "953b6b00-4a7d-45d8-81c3-8ef1be7609a8",
+              "name": "titleMaxChars",
+              "value": 70,
+              "type": "number"
+            },
+            {
+              "id": "a2d9e71d-919a-4f1a-adfd-3483322f7d5f",
+              "name": "maxParagraphWords",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "d3d9a5bc-f310-489e-8a4e-a01cd80ee104",
+              "name": "staleAfterMonths",
+              "value": 12,
+              "type": "number"
+            },
+            {
+              "id": "2dc320c8-fbc8-47db-9285-8b42b040a6f0",
+              "name": "llmMaxChars",
+              "value": 40000,
+              "type": "number"
+            },
+            {
+              "id": "086bb674-95a9-47b7-8b5d-0a9651f5dc12",
+              "name": "enableLlmReview",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "3e68ae0b-9c0f-4984-8c56-64164317e7d0",
+              "name": "outputDir",
+              "value": "/home/node/.n8n-files",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "79b4e012-0077-4b60-8af2-ba6f1cf284c1",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Discover pages\nReads **sitemap.xml**. When the site has no sitemap, crawls the links on the home page instead.\n\nAlso checks whether the site publishes **/llms.txt**, the index file that tells AI agents where the important pages are.",
+        "height": 760,
+        "width": 1420,
+        "color": 5
+      },
+      "id": "b7c3e7bc-b2d9-43c6-b623-310debb587ca",
+      "name": "Note: Discover pages",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        500,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.siteUrl.replace(/\\/$/, '') }}/sitemap.xml",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "c09efed5-5534-4951-b147-065a0f689c0a",
+      "name": "Fetch sitemap.xml",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        580,
+        110
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.siteUrl.replace(/\\/$/, '') }}/llms.txt",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "b436a019-3143-46e4-9d78-dc84e1ea0d45",
+      "name": "Check llms.txt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        110
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "45898992-2e58-4718-bf7c-2bc0673e7f6e",
+              "leftValue": "={{ $('Fetch sitemap.xml').first().json.statusCode === 200 && /<loc>/i.test($('Fetch sitemap.xml').first().json.data || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4e5ced92-c935-462c-ae46-0dc08036495a",
+      "name": "Sitemap found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1020,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Read every <loc> URL from sitemap.xml and keep the ones on the target site.\n// n8n's Code sandbox has no URL class, so this small helper resolves and splits URLs.\nfunction parseUrl(href, base) {\n  href = String(href || '').trim();\n  const m = href.match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (m) {\n    const protocol = m[1].toLowerCase(), host = m[2].toLowerCase(), path = m[3] || '/', search = m[4] || '';\n    return { protocol, host, path, href: `${protocol}://${host}${path}${search}` };\n  }\n  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;\n  const b = parseUrl(base);\n  if (href.startsWith('//')) return parseUrl(`${b.protocol}:${href}`);\n  const [p, q = ''] = href.split('#')[0].split('?');\n  let path = p.startsWith('/') ? p : p === '' ? b.path : b.path.replace(/[^\\/]*$/, '') + p;\n  const parts = [];\n  for (const seg of path.split('/')) { if (seg === '..') { if (parts.length > 1) parts.pop(); } else if (seg !== '.') parts.push(seg); }\n  path = parts.join('/');\n  return parseUrl(`${b.protocol}://${b.host}${path.startsWith('/') ? path : '/' + path}${q ? '?' + q : ''}`);\n}\n\nconst cfg = $('Settings').first().json;\nconst host = parseUrl(cfg.siteUrl).host;\nconst xml = $('Fetch sitemap.xml').first().json.data || '';\nconst urls = [...xml.matchAll(/<loc>\\s*([^<\\s]+)\\s*<\\/loc>/gi)].map(m => m[1].trim());\nreturn urls\n  .filter(u => parseUrl(u)?.host === host)\n  .map(url => ({ json: { url, source: 'sitemap.xml' } }));\n"
+      },
+      "id": "7ac49531-9a35-4898-9e70-ea11fabe6e6d",
+      "name": "Read sitemap URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.siteUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "c4793d85-8c92-4fee-b66c-c290c483eb9c",
+      "name": "Fetch home page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1260,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// No sitemap: use the home page plus every internal link on it.\n// n8n's Code sandbox has no URL class, so this small helper resolves and splits URLs.\nfunction parseUrl(href, base) {\n  href = String(href || '').trim();\n  const m = href.match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (m) {\n    const protocol = m[1].toLowerCase(), host = m[2].toLowerCase(), path = m[3] || '/', search = m[4] || '';\n    return { protocol, host, path, href: `${protocol}://${host}${path}${search}` };\n  }\n  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;\n  const b = parseUrl(base);\n  if (href.startsWith('//')) return parseUrl(`${b.protocol}:${href}`);\n  const [p, q = ''] = href.split('#')[0].split('?');\n  let path = p.startsWith('/') ? p : p === '' ? b.path : b.path.replace(/[^\\/]*$/, '') + p;\n  const parts = [];\n  for (const seg of path.split('/')) { if (seg === '..') { if (parts.length > 1) parts.pop(); } else if (seg !== '.') parts.push(seg); }\n  path = parts.join('/');\n  return parseUrl(`${b.protocol}://${b.host}${path.startsWith('/') ? path : '/' + path}${q ? '?' + q : ''}`);\n}\n\nconst cfg = $('Settings').first().json;\nconst home = parseUrl(cfg.siteUrl);\nconst html = $input.first().json.data || '';\nconst urls = new Set([home.href]);\nfor (const m of html.matchAll(/<a\\b[^>]*?\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))/gi)) {\n  const href = m[1] ?? m[2] ?? m[3];\n  if (!href || /^(mailto:|tel:|javascript:|#)/i.test(href)) continue;\n  const u = parseUrl(href, home.href);\n  if (u && u.host === home.host) urls.add(u.href);\n}\nreturn [...urls].map(url => ({ json: { url, source: 'home page crawl' } }));\n"
+      },
+      "id": "c1c80b36-dbdc-470a-9896-e72a463796d3",
+      "name": "Crawl home page links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Remove duplicates, non-HTML files and excluded paths, then cap the list at maxPages.\n// n8n's Code sandbox has no URL class, so this small helper resolves and splits URLs.\nfunction parseUrl(href, base) {\n  href = String(href || '').trim();\n  const m = href.match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (m) {\n    const protocol = m[1].toLowerCase(), host = m[2].toLowerCase(), path = m[3] || '/', search = m[4] || '';\n    return { protocol, host, path, href: `${protocol}://${host}${path}${search}` };\n  }\n  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;\n  const b = parseUrl(base);\n  if (href.startsWith('//')) return parseUrl(`${b.protocol}:${href}`);\n  const [p, q = ''] = href.split('#')[0].split('?');\n  let path = p.startsWith('/') ? p : p === '' ? b.path : b.path.replace(/[^\\/]*$/, '') + p;\n  const parts = [];\n  for (const seg of path.split('/')) { if (seg === '..') { if (parts.length > 1) parts.pop(); } else if (seg !== '.') parts.push(seg); }\n  path = parts.join('/');\n  return parseUrl(`${b.protocol}://${b.host}${path.startsWith('/') ? path : '/' + path}${q ? '?' + q : ''}`);\n}\n\nconst cfg = $('Settings').first().json;\nconst skip = /\\.(xml|txt|json|pdf|zip|png|jpe?g|gif|svg|webp|ico|css|js|woff2?)$/i;\nconst exclude = String(cfg.excludePathPrefixes || '').split(',').map(s => s.trim()).filter(Boolean);\nconst seen = new Set();\nlet excludedCount = 0;\nconst out = [];\nfor (const item of $input.all()) {\n  const url = item.json.url;\n  if (seen.has(url) || skip.test(parseUrl(url).path)) continue;\n  seen.add(url);\n  if (exclude.some(prefix => parseUrl(url).path.startsWith(prefix))) { excludedCount++; continue; }\n  out.push({ json: { url, source: item.json.source } });\n}\nreturn out.slice(0, cfg.maxPages).map(i => ({ json: { ...i.json, excludedCount } }));\n"
+      },
+      "id": "3be34835-003d-4fa6-8273-da4efb518029",
+      "name": "Build page list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1700,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Check each page\n**Fetch page** downloads every page (5 at a time).\n**Score page** checks headings, title, meta description, empty sections, paragraph length, code-block language tags and freshness.\n**Check links (HEAD)** sends one HEAD request per unique internal link and flags 4xx and 5xx answers.",
+        "height": 760,
+        "width": 1120,
+        "color": 4
+      },
+      "id": "e0954084-cdac-447f-9be9-6370ebcb6d90",
+      "name": "Note: Check each page",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1960,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 300
+            }
+          }
+        }
+      },
+      "id": "785608cb-555f-40c8-8664-ee4e5ee321a2",
+      "name": "Fetch page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2040,
+        110
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Score each fetched page against the AI-readiness checks.\n// n8n's Code sandbox has no URL class, so this small helper resolves and splits URLs.\nfunction parseUrl(href, base) {\n  href = String(href || '').trim();\n  const m = href.match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (m) {\n    const protocol = m[1].toLowerCase(), host = m[2].toLowerCase(), path = m[3] || '/', search = m[4] || '';\n    return { protocol, host, path, href: `${protocol}://${host}${path}${search}` };\n  }\n  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;\n  const b = parseUrl(base);\n  if (href.startsWith('//')) return parseUrl(`${b.protocol}:${href}`);\n  const [p, q = ''] = href.split('#')[0].split('?');\n  let path = p.startsWith('/') ? p : p === '' ? b.path : b.path.replace(/[^\\/]*$/, '') + p;\n  const parts = [];\n  for (const seg of path.split('/')) { if (seg === '..') { if (parts.length > 1) parts.pop(); } else if (seg !== '.') parts.push(seg); }\n  path = parts.join('/');\n  return parseUrl(`${b.protocol}://${b.host}${path.startsWith('/') ? path : '/' + path}${q ? '?' + q : ''}`);\n}\n\n// Each check sets checks.<name> to true or false. \"Apply link results\" turns them into a score.\n\nconst cfg = $('Settings').first().json;\nconst pages = $('Build page list').all();\nconst site = parseUrl(cfg.siteUrl);\n\nconst decode = s => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;|&rsquo;|&#x27;/g, \"'\")\n  .replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(+n));\nconst toText = s => decode(s.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim();\n// Plain text for the LLM: keeps line breaks and the exact spacing inside code blocks.\nconst toReadable = s => decode(s.replace(/<script[\\s\\S]*?<\\/script>/gi, '').replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<pre\\b[^>]*>([\\s\\S]*?)<\\/pre>/gi, (_, code) => '\\n```\\n' + code.replace(/<[^>]+>/g, '') + '\\n```\\n')\n  .replace(/<(br|\\/p|\\/li|\\/h[1-6]|\\/tr|\\/div|\\/table|\\/ul|\\/ol)\\b[^>]*>/gi, '\\n')\n  .replace(/<li\\b[^>]*>/gi, '- ').replace(/<h([1-6])\\b[^>]*>/gi, (_, n) => '#'.repeat(+n) + ' ')\n  .replace(/<(?!\\/?pre)[^>]+>/g, ''))\n  .split('\\n```\\n').map((part, i) => (i % 2 ? part : part.replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n\\n'))).join('\\n```\\n').trim();\nconst wordCount = s => (s.match(/\\S+/g) || []).length;\nconst attr = (tag, name) => {\n  const m = tag.match(new RegExp('\\\\b' + name + '\\\\s*=\\\\s*(?:\"([^\"]*)\"|\\'([^\\']*)\\'|([^\\\\s>]+))', 'i'));\n  return m ? (m[1] ?? m[2] ?? m[3]) : null;\n};\n\nreturn $input.all().map((item, i) => {\n  const url = pages[i].json.url;\n  const res = item.json;\n  const status = res.statusCode ?? 0;\n  const html = typeof res.data === 'string' ? res.data : '';\n  const path = parseUrl(url).path;\n\n  if (status !== 200 || !html) {\n    return { json: { url, path, status, error: `Page returned HTTP ${status || 'no response'}`,\n      checks: {}, issueFor: {}, issues: [`Page returned HTTP ${status || 'no response'}`], internalLinks: [], text: '' } };\n  }\n\n  // Analyse the main content only: drop navigation, sidebars and the table of contents.\n  const body = (html.match(/<main\\b[\\s\\S]*?<\\/main>/i) || html.match(/<article\\b[\\s\\S]*?<\\/article>/i)\n    || html.match(/<body\\b[\\s\\S]*?<\\/body>/i) || [html])[0];\n  const content = body.replace(/<aside\\b[\\s\\S]*?<\\/aside>/gi, ' ').replace(/<nav\\b[\\s\\S]*?<\\/nav>/gi, ' ');\n\n  const issues = [];\n  const checks = {};\n  const issueFor = {};\n  const flag = (check, text) => { issues.push(text); issueFor[check] = text; };\n\n  // Title\n  const title = toText((html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i) || [, ''])[1]);\n  checks.titleLength = title.length >= cfg.titleMinChars && title.length <= cfg.titleMaxChars;\n  if (!checks.titleLength) flag('titleLength', `Title is ${title.length} characters (aim for ${cfg.titleMinChars}-${cfg.titleMaxChars})`);\n\n  // Meta description\n  const metaTag = (html.match(/<meta\\b[^>]*>/gi) || []).find(t => (attr(t, 'name') || '').toLowerCase() === 'description');\n  const metaDescription = metaTag ? decode(attr(metaTag, 'content') || '').trim() : '';\n  checks.metaDescription = metaDescription.length > 0;\n  if (!checks.metaDescription) flag('metaDescription', 'No meta description');\n\n  // Headings\n  const headings = [...content.matchAll(/<h([1-6])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi)]\n    .map(m => ({ level: +m[1], text: toText(m[2]), start: m.index, end: m.index + m[0].length }));\n  const h1Count = headings.filter(h => h.level === 1).length;\n  checks.singleH1 = h1Count === 1;\n  if (!checks.singleH1) flag('singleH1', `Page has ${h1Count} H1 headings (needs exactly 1)`);\n\n  const skips = [];\n  for (let k = 1; k < headings.length; k++) {\n    if (headings[k].level > headings[k - 1].level + 1)\n      skips.push(`H${headings[k - 1].level} to H${headings[k].level} at \"${headings[k].text}\"`);\n  }\n  checks.headingOrder = skips.length === 0;\n  if (!checks.headingOrder) flag('headingOrder', `Skipped heading level: ${skips.slice(0, 2).join('; ')}`);\n\n  // Empty sections: a heading followed straight away by a heading of the same or a higher level.\n  const empty = [];\n  for (let k = 0; k < headings.length - 1; k++) {\n    const between = toText(content.slice(headings[k].end, headings[k + 1].start));\n    if (!between && headings[k + 1].level <= headings[k].level && headings[k].level > 1) empty.push(headings[k].text);\n  }\n  checks.noEmptySections = empty.length === 0;\n  if (!checks.noEmptySections) flag('noEmptySections', `Empty section: \"${empty.slice(0, 2).join('\", \"')}\"`);\n\n  // Paragraph length\n  const paraWords = [...content.matchAll(/<p\\b[^>]*>([\\s\\S]*?)<\\/p>/gi)].map(m => wordCount(toText(m[1])));\n  const longParas = paraWords.filter(n => n > cfg.maxParagraphWords);\n  checks.shortParagraphs = longParas.length === 0;\n  if (!checks.shortParagraphs) flag('shortParagraphs', `${longParas.length} paragraph(s) over ${cfg.maxParagraphWords} words (longest ${Math.max(...longParas)})`);\n\n  // Code blocks need a language tag\n  const blocks = [...content.matchAll(/<pre\\b([^>]*)>([\\s\\S]*?)<\\/pre>/gi)];\n  const untagged = blocks.filter(m => {\n    const tags = m[1] + ' ' + ((m[2].match(/<code\\b[^>]*>/i) || [''])[0]);\n    return !/language-[\\w+-]+|data-lang\\s*=/i.test(tags);\n  }).length;\n  checks.codeLanguage = untagged === 0;\n  if (!checks.codeLanguage) flag('codeLanguage', `${untagged} of ${blocks.length} code block(s) have no language tag`);\n\n  // Freshness from the Last-Modified header\n  const lm = res.headers?.['last-modified'];\n  const lastModified = lm ? new Date(lm) : null;\n  const ageMonths = lastModified ? Math.floor((Date.now() - lastModified) / (30.44 * 864e5)) : null;\n  checks.fresh = ageMonths === null || ageMonths <= cfg.staleAfterMonths;\n  if (!checks.fresh) flag('fresh', `Stale: last modified ${ageMonths} months ago`);\n\n  // Internal links (whole page, so navigation links are checked too)\n  const links = new Set();\n  for (const m of html.matchAll(/<a\\b[^>]*?\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))/gi)) {\n    const href = m[1] ?? m[2] ?? m[3];\n    if (!href || /^(mailto:|tel:|javascript:|#)/i.test(href)) continue;\n    const u = parseUrl(href, url);\n    if (u && u.host === site.host) links.add(u.href);\n  }\n\n  return { json: {\n    path, issues, longestParagraphWords: paraWords.length ? Math.max(...paraWords) : 0,\n    h1Count, headingCount: headings.length, titleLength: title.length,\n    metaDescription: checks.metaDescription, paragraphCount: paraWords.length,\n    codeBlocks: blocks.length, untaggedCodeBlocks: untagged,\n    lastModified: lastModified ? lastModified.toISOString().slice(0, 10) : 'unknown', ageMonths,\n    checks, issueFor, title, url, status, internalLinks: [...links],\n    text: toReadable(content).slice(0, cfg.llmMaxChars),\n    textTruncated: toReadable(content).length > cfg.llmMaxChars,\n  } };\n});\n"
+      },
+      "id": "52619a6b-7273-4093-baba-8698bc4dd78f",
+      "name": "Score page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2260,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per unique internal link, so each link gets exactly one HEAD request.\nconst links = new Set();\nfor (const page of $input.all()) for (const l of page.json.internalLinks || []) links.add(l);\nif (links.size === 0) links.add($('Settings').first().json.siteUrl);\nreturn [...links].map(link => ({ json: { link } }));\n"
+      },
+      "id": "6eed1457-b816-4df9-8933-4c265a5a66fc",
+      "name": "List internal links",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "method": "HEAD",
+        "url": "={{ $json.link }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000,
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 200
+            }
+          }
+        }
+      },
+      "id": "b243a9e5-baf5-491d-a19a-19e174539b2a",
+      "name": "Check links (HEAD)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2700,
+        110
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mark each page's broken internal links and calculate its score.\n// n8n's Code sandbox has no URL class, so this small helper resolves and splits URLs.\nfunction parseUrl(href, base) {\n  href = String(href || '').trim();\n  const m = href.match(/^(https?):\\/\\/([^\\/?#]+)([^?#]*)(\\?[^#]*)?/i);\n  if (m) {\n    const protocol = m[1].toLowerCase(), host = m[2].toLowerCase(), path = m[3] || '/', search = m[4] || '';\n    return { protocol, host, path, href: `${protocol}://${host}${path}${search}` };\n  }\n  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;\n  const b = parseUrl(base);\n  if (href.startsWith('//')) return parseUrl(`${b.protocol}:${href}`);\n  const [p, q = ''] = href.split('#')[0].split('?');\n  let path = p.startsWith('/') ? p : p === '' ? b.path : b.path.replace(/[^\\/]*$/, '') + p;\n  const parts = [];\n  for (const seg of path.split('/')) { if (seg === '..') { if (parts.length > 1) parts.pop(); } else if (seg !== '.') parts.push(seg); }\n  path = parts.join('/');\n  return parseUrl(`${b.protocol}://${b.host}${path.startsWith('/') ? path : '/' + path}${q ? '?' + q : ''}`);\n}\n\nconst WEIGHTS = { singleH1: 15, headingOrder: 10, metaDescription: 15, titleLength: 10,\n  noEmptySections: 10, shortParagraphs: 10, codeLanguage: 10, linksResolve: 15, fresh: 5 };\nconst linkItems = $('List internal links').all();\nconst status = {};\n$input.all().forEach((r, i) => { status[linkItems[i].json.link] = r.json.statusCode ?? 0; });\n\nreturn $('Score page').all().map(p => {\n  const page = { ...p.json, checks: { ...p.json.checks }, issueFor: { ...p.json.issueFor }, issues: [...p.json.issues] };\n  if (page.error) return { json: { ...page, score: 0, brokenLinks: [] } };\n  const broken = page.internalLinks.filter(l => !(status[l] >= 200 && status[l] < 400))\n    .map(l => `${parseUrl(l).path} (${status[l] || 'no response'})`);\n  page.checks.linksResolve = broken.length === 0;\n  if (broken.length) {\n    const text = `${broken.length} broken internal link(s): ${broken.slice(0, 3).join(', ')}`;\n    page.issues.push(text);\n    page.issueFor.linksResolve = text;\n  }\n  const score = Object.entries(WEIGHTS).reduce((s, [k, w]) => s + (page.checks[k] ? w : 0), 0);\n  delete page.internalLinks;\n  return { json: { path: page.path, score, ...page, brokenLinks: broken, internalLinkCount: p.json.internalLinks.length } };\n});\n"
+      },
+      "id": "dc051f27-0cdf-4090-804e-68b87a914cdb",
+      "name": "Apply link results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Optional LLM review (off by default)\nWhen **enableLlmReview** is `true` in Settings, an LLM rates each page: *Can an agent answer a how-to question from this page alone?* (1-5, with one reason).\n\nTo turn it on: activate **Rate page with LLM** and **Anthropic chat model**, add your credentials to the chat model, then set the setting to `true`. Swap in OpenAI or Ollama if you prefer. While the setting is `false`, the pages skip this branch.",
+        "height": 760,
+        "width": 800,
+        "color": 6
+      },
+      "id": "8d4f81a8-9134-4886-8a9d-4d97d75f0116",
+      "name": "Note: Optional LLM review",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3180,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cfb9ea52-e567-4ff2-909b-cdf96d0c9361",
+              "leftValue": "={{ $('Settings').first().json.enableLlmReview }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ebdcf9f3-2ea9-4f43-9028-f3bd9e9fd24d",
+      "name": "LLM review on?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3260,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You review documentation pages for AI agents.\nQuestion: can an agent answer a how-to question from this page alone, without other pages?\nReply with exactly one line in this format:\nSCORE: <1-5> | REASON: <one short sentence>\n\nPage URL: {{ $json.url }}\nPage title: {{ $json.title }}\nPage text{{ $json.textTruncated ? ' (truncated: the page is longer than this)' : '' }}:\n{{ $json.text }}",
+        "batching": {}
+      },
+      "id": "43f2141c-7a9c-407b-8603-75208d93b9a9",
+      "name": "Rate page with LLM",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3500,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1024
+        }
+      },
+      "id": "38b1d300-76b9-4dbe-aadc-cc305c3824a1",
+      "name": "Anthropic chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        3500,
+        260
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Add the LLM rating (1-5 and a reason) to each page. Pages the model could not rate keep a note instead.\nconst pages = $('Apply link results').all();\nreturn $input.all().map((r, i) => {\n  const reply = String(r.json.text || r.json.error?.message || r.json.error || '');\n  const m = reply.match(/SCORE:\\s*([1-5])\\s*\\|\\s*REASON:\\s*(.+)/i);\n  return { json: { ...pages[i].json,\n    llmScore: m ? +m[1] : null,\n    llmReason: m ? m[2].trim() : `Not rated: ${reply.slice(0, 120) || 'no reply'}` } };\n});\n"
+      },
+      "id": "05f4226b-d49a-47f1-a15c-e60f75431634",
+      "name": "Attach LLM rating",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0dbdfa61-c578-4862-93a5-a0be4ea12960",
+      "name": "Skip LLM review",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3800,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Report and outputs\n**Build report** calculates the overall score, the per-page table and the top 10 fixes.\nThe two **Save** nodes write `report.md` and `report.csv` to the output folder (`/home/node/.n8n-files` inside the container).\n\n**Email report** is disabled. Enable it and add SMTP credentials to receive the report by email.",
+        "height": 760,
+        "width": 760,
+        "color": 3
+      },
+      "id": "d2ccd3fb-dfc2-46cd-bb7e-2810bd584643",
+      "name": "Note: Report and outputs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4060,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build report.md and report.csv: overall score, per-page table and the top 10 fixes.\nconst WEIGHTS = { singleH1: 15, headingOrder: 10, metaDescription: 15, titleLength: 10,\n  noEmptySections: 10, shortParagraphs: 10, codeLanguage: 10, linksResolve: 15, fresh: 5 };\nconst LABELS = { singleH1: 'One H1', headingOrder: 'Heading order', metaDescription: 'Meta description',\n  titleLength: 'Title length', noEmptySections: 'No empty sections', shortParagraphs: 'Short paragraphs',\n  codeLanguage: 'Code language tags', linksResolve: 'Internal links', fresh: 'Freshness' };\nconst FIX = {\n  singleH1: 'Give each page exactly one H1 that names the task or topic.',\n  headingOrder: 'Do not skip heading levels (H2 then H3, never H2 then H4), so chunkers keep sections together.',\n  metaDescription: 'Add a meta description: agents and search use it to pick the right page.',\n  titleLength: 'Write page titles that are specific and short enough to show in full.',\n  noEmptySections: 'Remove empty sections or add content under them.',\n  shortParagraphs: 'Split long paragraphs: one idea per paragraph makes cleaner retrieval chunks.',\n  codeLanguage: 'Tag every code block with its language, so agents know what to run.',\n  linksResolve: 'Fix or remove broken internal links.',\n  fresh: 'Review stale pages and update or archive them.',\n};\n\nconst cfg = $('Settings').first().json;\nconst pages = $input.all().map(i => i.json).sort((a, b) => a.score - b.score || a.path.localeCompare(b.path));\nconst llmsStatus = $('Check llms.txt').first().json.statusCode;\nconst hasLlmsTxt = llmsStatus === 200;\nconst discovered = $('Build page list').all();\nconst sourceLabel = discovered[0]?.json.source || 'unknown';\nconst overall = pages.length ? Math.round(pages.reduce((s, p) => s + p.score, 0) / pages.length) : 0;\nconst llmOn = pages.some(p => 'llmScore' in p);\nconst runDate = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';\nconst tick = v => (v ? '✓' : '✗');\n\n// Pass rate per check\nconst rates = Object.keys(WEIGHTS).map(k => {\n  const ok = pages.filter(p => !p.error && p.checks[k]).length;\n  const valid = pages.filter(p => !p.error).length;\n  return { k, ok, valid, failing: pages.filter(p => !p.error && !p.checks[k]) };\n});\n\n// Top fixes: one entry per failing check, ranked by the points the fix would win back.\nconst fixes = rates.filter(r => r.failing.length).map(r => ({\n  title: FIX[r.k], points: r.failing.length * WEIGHTS[r.k], pages: r.failing.length,\n  examples: r.failing.slice(0, 3).map(p => `\\`${p.path}\\`: ${p.issueFor[r.k]}`),\n}));\nconst errored = pages.filter(p => p.error);\nif (errored.length) fixes.push({ title: 'Fix pages that do not load.', points: errored.length * 100, pages: errored.length,\n  examples: errored.slice(0, 3).map(p => `\\`${p.path}\\`: ${p.error}`) });\nif (!hasLlmsTxt) fixes.push({ title: 'Publish /llms.txt: a short index that points AI agents to your key pages.',\n  points: 1000, pages: 'site', examples: [`\\`/llms.txt\\` returned HTTP ${llmsStatus || 'no response'}`] });\nfixes.sort((a, b) => b.points - a.points);\nconst top = fixes.slice(0, 10);\n\nconst md = [];\nmd.push('# Docs AI-readiness report', '');\nmd.push(`- **Site:** ${cfg.siteUrl}`);\nmd.push(`- **Run:** ${runDate}`);\nconst excluded = $('Build page list').first().json.excludedCount || 0;\nmd.push(`- **Pages checked:** ${pages.length} (found through ${sourceLabel}${excluded ? `; ${excluded} excluded by excludePathPrefixes` : ''})`);\nmd.push(`- **Overall score:** **${overall}/100**`);\nmd.push(`- **llms.txt:** ${hasLlmsTxt ? 'found' : `missing (HTTP ${llmsStatus || 'no response'})`}`);\nconst rated = pages.filter(p => p.llmScore != null).length;\nmd.push(`- **LLM review:** ${!llmOn ? 'off' : rated ? `on (${rated} of ${pages.length} pages rated)` : 'on, but no page was rated: activate the two LLM nodes and check the chat model credentials'}`, '');\nmd.push('## Top fixes', '');\nif (!top.length) md.push('No fixes needed. Every page passes every check.');\ntop.forEach((f, n) => {\n  md.push(`${n + 1}. **${f.title}** ${f.pages === 'site' ? 'Site-wide.' : `${f.pages} page(s) affected.`}`);\n  f.examples.forEach(e => md.push(`    - ${e}`));\n});\nmd.push('', '## Pass rate by check', '', '| Check | Weight | Pages passing |', '|---|---:|---:|');\nrates.forEach(r => md.push(`| ${LABELS[r.k]} | ${WEIGHTS[r.k]} | ${r.ok}/${r.valid} |`));\nmd.push('', '## Results by page', '');\n// Short column names for the per-page table. A check without an entry uses its key.\nconst SHORT = { singleH1: 'H1', headingOrder: 'Order', metaDescription: 'Meta', titleLength: 'Title',\n  noEmptySections: 'Sections', shortParagraphs: 'Paras', codeLanguage: 'Code', linksResolve: 'Links', fresh: 'Fresh' };\nconst head = ['Page', 'Score', ...Object.keys(WEIGHTS).map(k => SHORT[k] || k)];\nif (llmOn) head.push('LLM');\nmd.push('| ' + head.join(' | ') + ' |', '|' + head.map((_, n) => (n === 0 ? '---' : '---:')).join('|') + '|');\nfor (const p of pages) {\n  const c = p.checks || {};\n  const row = [`\\`${p.path}\\``, p.score, ...Object.keys(WEIGHTS).map(k => (p.error ? '-' : tick(c[k])))];\n  if (llmOn) row.push(p.llmScore ?? '-');\n  md.push('| ' + row.join(' | ') + ' |');\n}\nmd.push('', '## How the score works', '',\n  'Each page starts at 0 and earns the weight of every check it passes (maximum 100). ' +\n  'The overall score is the average page score. A page that does not load scores 0.', '',\n  '| Check | Passes when | Weight |', '|---|---|---:|',\n  '| One H1 | The main content has exactly one H1 | 15 |',\n  '| Heading order | No heading skips a level (H2 to H4) | 10 |',\n  '| Meta description | The page has a non-empty meta description | 15 |',\n  `| Title length | The title is ${cfg.titleMinChars}-${cfg.titleMaxChars} characters | 10 |`,\n  '| No empty sections | No heading is followed straight away by a heading of the same or higher level | 10 |',\n  `| Short paragraphs | No paragraph is over ${cfg.maxParagraphWords} words | 10 |`,\n  '| Code language tags | Every code block has a language tag | 10 |',\n  '| Internal links | Every internal link answers a HEAD request with 2xx or 3xx | 15 |',\n  `| Freshness | Last-Modified is ${cfg.staleAfterMonths} months old or newer (pages without the header pass) | 5 |`);\n\nconst esc = v => `\"${String(v ?? '').replace(/\"/g, '\"\"')}\"`;\nconst csvHead = ['url', 'score', ...Object.keys(WEIGHTS), 'title_length', 'h1_count', 'longest_paragraph_words',\n  'code_blocks', 'untagged_code_blocks', 'broken_links', 'last_modified', 'llm_score', 'llm_reason', 'issues'];\nconst csv = [csvHead.join(',')].concat(pages.map(p => [\n  p.url, p.score, ...Object.keys(WEIGHTS).map(k => (p.error ? '' : p.checks[k] ? 'pass' : 'fail')),\n  p.titleLength ?? '', p.h1Count ?? '', p.longestParagraphWords ?? '', p.codeBlocks ?? '',\n  p.untaggedCodeBlocks ?? '', (p.brokenLinks || []).length, p.lastModified ?? '', p.llmScore ?? '',\n  p.llmReason ?? '', (p.issues || []).join('; '),\n].map(esc).join(','))).join('\\n');\n\nreturn [{ json: { overallScore: overall, pagesChecked: pages.length, hasLlmsTxt,\n  topFixes: top.map(f => f.title), markdown: md.join('\\n') + '\\n', csv: csv + '\\n' } }];\n"
+      },
+      "id": "635ecb70-bedf-4601-9f2a-bf6e61bfbc7a",
+      "name": "Build report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4140,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "report.md"
+        }
+      },
+      "id": "4cb38123-a36f-4443-949b-b5d81f18ff17",
+      "name": "Markdown to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        4380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Settings').first().json.outputDir }}/report.md",
+        "options": {}
+      },
+      "id": "7ca78842-ca13-48f9-bbc6-105f4886f107",
+      "name": "Save report.md",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        4620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "csv",
+        "options": {
+          "fileName": "report.csv"
+        }
+      },
+      "id": "e42dcec9-ddb3-491b-85e7-91d809c89e4a",
+      "name": "CSV to file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        4380,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Settings').first().json.outputDir }}/report.csv",
+        "options": {}
+      },
+      "id": "6834b608-5b85-444b-b7ab-c67b15e83780",
+      "name": "Save report.csv",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        4620,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "docs-bot@example.com",
+        "toEmail": "docs-team@example.com",
+        "subject": "=Docs AI-readiness report: {{ $json.overallScore }}/100",
+        "emailFormat": "text",
+        "text": "={{ $json.markdown }}",
+        "options": {}
+      },
+      "id": "b6b82064-ad02-4997-aa79-61d5b2e04104",
+      "name": "Email report (optional)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        4380,
+        400
+      ],
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run weekly (Monday 06:00)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Fetch sitemap.xml",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch sitemap.xml": {
+      "main": [
+        [
+          {
+            "node": "Check llms.txt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check llms.txt": {
+      "main": [
+        [
+          {
+            "node": "Sitemap found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sitemap found?": {
+      "main": [
+        [
+          {
+            "node": "Read sitemap URLs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch home page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sitemap URLs": {
+      "main": [
+        [
+          {
+            "node": "Build page list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch home page": {
+      "main": [
+        [
+          {
+            "node": "Crawl home page links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crawl home page links": {
+      "main": [
+        [
+          {
+            "node": "Build page list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build page list": {
+      "main": [
+        [
+          {
+            "node": "Fetch page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page": {
+      "main": [
+        [
+          {
+            "node": "Score page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score page": {
+      "main": [
+        [
+          {
+            "node": "List internal links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List internal links": {
+      "main": [
+        [
+          {
+            "node": "Check links (HEAD)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check links (HEAD)": {
+      "main": [
+        [
+          {
+            "node": "Apply link results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply link results": {
+      "main": [
+        [
+          {
+            "node": "LLM review on?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM review on?": {
+      "main": [
+        [
+          {
+            "node": "Rate page with LLM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip LLM review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Rate page with LLM",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate page with LLM": {
+      "main": [
+        [
+          {
+            "node": "Attach LLM rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach LLM rating": {
+      "main": [
+        [
+          {
+            "node": "Build report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip LLM review": {
+      "main": [
+        [
+          {
+            "node": "Build report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build report": {
+      "main": [
+        [
+          {
+            "node": "Markdown to file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "CSV to file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email report (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown to file": {
+      "main": [
+        [
+          {
+            "node": "Save report.md",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CSV to file": {
+      "main": [
+        [
+          {
+            "node": "Save report.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
