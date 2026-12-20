@@ -192,7 +192,7 @@ Each page starts at 0 and earns the weight of every check it passes, up to 100. 
 | Heading order | No heading skips a level, for example H2 then H4. | 10 |
 | Meta description | The page has a non-empty `<meta name="description">`. | 15 |
 | Title length | The `<title>` is between `titleMinChars` and `titleMaxChars` characters. | 10 |
-| No empty sections | No heading is followed straight away by a heading of the same or a higher level. | 10 |
+| No empty sections | No heading is followed directly by another heading of the same or higher rank (for example, an H2 straight after an H2 or H1). | 10 |
 | Short paragraphs | No paragraph has more than `maxParagraphWords` words. | 10 |
 | Code language tags | Every `<pre>` block has a `language-*` class or a `data-lang` attribute. | 10 |
 | Internal links | Every internal link answers a HEAD request with a 2xx or 3xx status. | 15 |
